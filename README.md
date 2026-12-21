@@ -22,7 +22,14 @@ code; you don't need to deploy it yourself.
 | Binary | Runs on | Purpose |
 | --- | --- | --- |
 | `ezgh-pod-identity-webhook` | The cluster's control plane | Mutating admission webhook that configures pods of associated service accounts, including init and sidecar containers |
-| `ezgh-pod-identity-agent` | Every node, as a host-network DaemonSet | Serves `GET http://169.254.170.23/v1/credentials` to pods, exchanging each pod's token for a Bot API key |
+| `ezgh-pod-identity-agent` | A host-network DaemonSet or a single-Pod guest service | Serves `GET http://169.254.170.23/v1/credentials` to pods, exchanging each pod's token for a Bot API key |
+
+A single-Pod guest runs the same agent with both `-guest-pod-ipv4` and `-guest-pod-uid`
+in addition to `-org`, `-project` and `-cluster`. The guest CNI holds the link-local address.
+The agent accepts only connections from the leased Pod address to that host and rejects
+tokens missing the expected Pod UID. The cluster still verifies the original token and
+checks the live association on every exchange. The guest needs HTTPS access to the
+Kubernetes API service and its public trust roots. No node or cluster credential is needed.
 
 Logs are structured JSON.
 

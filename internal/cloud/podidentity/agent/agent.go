@@ -25,6 +25,7 @@ type Agent struct {
 	API                   string // https://kubernetes-api.ezghcloud.com
 	Org, Project, Cluster string
 	HTTP                  *http.Client
+	guest                 *guestBinding
 }
 
 func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +38,10 @@ func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if a.guest != nil && !a.guest.local(r) {
+		httpapi.WriteError(w, httpapi.AccessDenied("request credentials from this worker", false))
+		return
+	}
 	token := r.Header.Get("Authorization")
 	if len(token) >= 7 && strings.EqualFold(token[:7], "bearer ") {
 		token = token[7:]
@@ -44,6 +49,10 @@ func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	token = strings.TrimSpace(token)
 	if token == "" || len(token) > maxToken {
 		httpapi.WriteError(w, httpapi.InvalidRequest("Authorization must hold the pod's identity token (at most 16 KiB)"))
+		return
+	}
+	if a.guest != nil && (len(r.Header.Values("Authorization")) != 1 || !a.guest.matches(token)) {
+		httpapi.WriteError(w, httpapi.Unauthenticated("A projected token for this Pod is required"))
 		return
 	}
 	body, _ := json.Marshal(map[string]string{"token": token})

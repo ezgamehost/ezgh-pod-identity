@@ -50,3 +50,19 @@ func TestServeAnswersAndDrains(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGuestFlagsFailClosed(t *testing.T) {
+	base := []string{"-org=org_a", "-project=prj_a", "-cluster=kcl_a"}
+	const uid = "-guest-pod-uid=c32e59fd-685f-4621-b791-c36aaa81709c"
+	const ip = "-guest-pod-ipv4=10.40.0.3"
+	for _, flags := range [][]string{nil, {uid, ip}} {
+		if _, err := configure(append(base, flags...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, flags := range [][]string{{uid}, {ip}, {"-guest-pod-uid="}, {"-guest-pod-ipv4="}, {uid, ip, "-api=http://insecure"}, {"--", uid, ip}} {
+		if _, err := configure(append(base, flags...)); err == nil {
+			t.Errorf("accepted %v", flags)
+		}
+	}
+}
